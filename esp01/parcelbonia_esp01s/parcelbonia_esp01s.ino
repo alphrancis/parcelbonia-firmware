@@ -471,9 +471,12 @@ void pollConfig() {
   c.fanOffC10 = (int16_t)lroundf(offAt * 10);
   String txt = String(c.logIntervalS) + "/" + c.autoLockS + "/" + c.fanOnC10 + "/" + c.fanOffC10;
   if (txt == sentConfig || !awake) return;
-  sentConfig = txt;
-  master.send(E_CONFIG, &c, sizeof c);
-  DBG("[ESP] config -> master: " + txt);
+  sendToMaster(E_CONFIG, &c, sizeof c);
+  int ack = waitAck(E_CONFIG);
+  // only remember it once the master answered; a lost frame is retried on the next poll.
+  // A refusal (invalid values) is remembered too, so it is not re-sent every poll.
+  if (ack >= 0) sentConfig = txt;
+  DBG("[ESP] config -> master: " + txt + (ack == 1 ? " (ok)" : ack == 0 ? " (refused)" : " (no ack, will retry)"));
 }
 
 void sendTime() {
